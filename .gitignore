@@ -1,0 +1,44 @@
+node_modules/
+
+# Android build artifacts (keep android source)
+android/.gradle/
+android/build/
+android/app/build/
+android/captures/
+android/local.properties
+android/.idea/
+android/app/release/
+android/keystore.properties
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+
+# iOS (not in use yet)
+ios/App/build/
+ios/App/Pods/
+ios/App/App.xcworkspace/xcuserdata/
+
+# Secrets
+.env
+.env.local
+*.keystore
+**/serviceAccountKey.json
+
+# Build outputs
+dist/
+*.apk
+*.aab
+*.iml
+
+# Firebase
+.firebase/
+firebase-debug.log
+firestore-debug.log
+database-debug.log
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+*.swp
+*.log
+.vscode/settings.json

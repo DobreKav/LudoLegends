@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "470791372938",
+    "project_id": "ludolegends-multyplayer",
+    "storage_bucket": "ludolegends-multyplayer.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:470791372938:android:60b1f7b8626a8568da2d73",
+        "android_client_info": {
+          "package_name": "com.ludolegends.game"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "470791372938-uorgmr0ghc2plcqrq50afo2f8dnifc33.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ludolegends.game",
+            "certificate_hash": "92411b7a1da1c6152b0f44254134abeb4def4f60"
+          }
+        },
+        {
+          "client_id": "470791372938-q7lbed3a69hhfhp8hkodem4mpc8t4c0j.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCtJ_JAUZvIpKDnXZ5teDVY-4Pxghpiuaw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "470791372938-q7lbed3a69hhfhp8hkodem4mpc8t4c0j.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

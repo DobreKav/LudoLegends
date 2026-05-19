@@ -1,0 +1,105 @@
+/* ============================================================
+   themes.css - Dark & Light Theme Variables
+   ============================================================ */
+
+/* ============================================================
+   DARK THEME (default)
+   ============================================================ */
+
+.theme-dark {
+  --bg-primary:     #1a0533;
+  --bg-secondary:   #2d1b4e;
+  --bg-card:        #3d2b5e;
+  --bg-input:       #4d3b6e;
+  --text-primary:   #ffffff;
+  --text-secondary: #c8b4e8;
+  --text-muted:     #8a6aaa;
+  --accent:         #ce82ff;
+  --accent-glow:    rgba(206, 130, 255, 0.2);
+  --border:         #5d4b7e;
+  --success:        #2ecc71;
+  --danger:         #e74c3c;
+  --warning:        #f1c40f;
+
+  --board-bg:       #1a0533;
+  --board-cell:     #2d1b4e;
+  --board-border:   #3d2b5e;
+}
+
+/* ============================================================
+   LIGHT THEME
+   ============================================================ */
+
+.theme-light {
+  --bg-primary:     #f0e8ff;
+  --bg-secondary:   #ffffff;
+  --bg-card:        #f5f0ff;
+  --bg-input:       #ede5ff;
+  --text-primary:   #1a0533;
+  --text-secondary: #5a3a8e;
+  --text-muted:     #9a7ab8;
+  --accent:         #7b2ff7;
+  --accent-glow:    rgba(123, 47, 247, 0.15);
+  --border:         #d8c8f0;
+  --success:        #27ae60;
+  --danger:         #c0392b;
+  --warning:        #d4ac0d;
+
+  --board-bg:       #f0e8ff;
+  --board-cell:     #ffffff;
+  --board-border:   #d8c8f0;
+}
+
+.theme-light body {
+  color: var(--text-primary);
+}
+
+.theme-light #loading-screen {
+  background: linear-gradient(135deg, #f0e8ff, #dcc8ff, #f0e8ff);
+}
+
+.theme-light #main-menu {
+  background: linear-gradient(180deg, #e8d8ff, #f5f0ff, #e8d8ff);
+}
+
+.theme-light .player-info-bar {
+  background: rgba(255,255,255,0.9);
+}
+
+.theme-light .game-hud-top,
+.theme-light .game-hud-bottom {
+  background: #ffffff;
+}
+
+.theme-light .board-container {
+  background: var(--board-bg);
+}
+
+.theme-light .pause-overlay,
+.theme-light .win-overlay {
+  background: rgba(240,232,255,0.85);
+}
+
+/* ============================================================
+   HIGH CONTRAST (accessibility)
+   ============================================================ */
+
+@media (prefers-contrast: high) {
+  :root {
+    --border: #ffffff44;
+    --text-muted: #aaaaaa;
+  }
+}
+
+/* ============================================================
+   REDUCED MOTION
+   ============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .token { transition: none !important; }
+}

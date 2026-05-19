@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1a0533" />
+  <title>LudoLegends</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="assets/icons/icon-192.png" />
+  <!-- Capacitor bridge stub: prevents crash when native fires events before bridge injects -->
+  <script>window.Capacitor=window.Capacitor||{Plugins:{},triggerEvent:function(){},isNativePlatform:function(){return false;},isPluginAvailable:function(){return false;}};</script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Core Styles -->
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/board.css" />
+  <link rel="stylesheet" href="css/ui.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+  <link rel="stylesheet" href="css/themes.css" />
+</head>
+<body class="theme-dark" data-loading="true">
+
+  <!-- Loading Screen -->
+  <div id="loading-screen" class="screen active">
+    <div class="loading-content">
+      <div class="logo-container">
+        <div class="logo-crown">♛</div>
+        <h1 class="logo-title">LudoLegends</h1>
+        <p class="logo-subtitle">Rise to Legend</p>
+      </div>
+      <div class="loading-bar-container">
+        <div class="loading-bar" id="loading-bar"></div>
+      </div>
+      <p class="loading-text" id="loading-text">Loading...</p>
+    </div>
+    <div class="particles-bg" id="particles-bg"></div>
+  </div>
+
+  <!-- Main Menu -->
+  <div id="main-menu" class="screen">
+    <div class="menu-bg-canvas">
+      <canvas id="menu-bg-canvas"></canvas>
+    </div>
+    <div class="menu-content">
+      <div class="menu-header">
+        <div class="player-info-bar" id="player-info-bar">
+          <div class="avatar-circle" id="menu-avatar">?</div>
+          <div class="player-details">
+            <span class="player-name" id="menu-player-name">Guest</span>
+            <div class="xp-bar-mini">
+              <div class="xp-fill" id="menu-xp-fill" style="width:0%"></div>
+            </div>
+            <span class="player-level" id="menu-player-level">Lv.1</span>
+          </div>
+          <div class="coins-display">
+            <span class="coin-icon">🪙</span>
+            <span id="menu-coins">0</span>
+          </div>
+        </div>
+        <div class="menu-title-area">
+          <div class="crown-anim">♛</div>
+          <h1>LudoLegends</h1>
+        </div>
+      </div>
+      <div class="menu-buttons">
+        <button class="btn btn-primary btn-xl" id="btn-singleplayer">
+          <span class="btn-icon">🤖</span>
+          <span class="btn-text">vs AI</span>
+        </button>
+        <button class="btn btn-secondary btn-xl" id="btn-online">
+          <span class="btn-icon">🌐</span>
+          <span class="btn-text">Quick Play</span>
+        </button>
+        <button class="btn btn-accent btn-xl" id="btn-private-room">
+          <span class="btn-icon">🔒</span>
+          <span class="btn-text">Private Room</span>
+        </button>
+        <div class="btn-row">
+          <button class="btn btn-icon-only" id="btn-leaderboard" title="Leaderboard">🏆</button>
+          <button class="btn btn-icon-only" id="btn-achievements" title="Achievements">🎖️</button>
+          <button class="btn btn-icon-only" id="btn-shop" title="Shop">🛒</button>
+          <button class="btn btn-icon-only" id="btn-friends" title="Friends">👥</button>
+          <button class="btn btn-icon-only" id="btn-settings" title="Settings">⚙️</button>
+        </div>
+      </div>
+      <div class="daily-reward-banner" id="daily-reward-banner" style="display:none">
+        <span>🎁 Daily Reward Available!</span>
+        <button class="btn btn-small" id="btn-daily-reward">Claim</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Setup Screen -->
+  <div id="ai-setup-screen" class="screen">
+    <div class="screen-header">
+      <button class="btn-back" id="btn-back-ai">←</button>
+      <h2>Play vs AI</h2>
+    </div>
+    <div class="setup-content">
+      <div class="setup-section">
+        <h3>Number of Players</h3>
+        <div class="option-grid">
+          <button class="option-btn active" data-players="2">2 Players</button>
+          <button class="option-btn" data-players="4">4 Players</button>
+        </div>
+      </div>
+      <div class="setup-section">
+        <h3>AI Difficulty</h3>
+        <div class="option-grid">
+          <button class="option-btn" data-difficulty="easy">😊 Easy</button>
+          <button class="option-btn active" data-difficulty="medium">🧠 Medium</button>
+          <button class="option-btn" data-difficulty="hard">🔥 Hard</button>
+        </div>
+      </div>
+      <div class="setup-section">
+        <h3>Your Color</h3>
+        <div class="color-picker" id="color-picker">
+          <button class="color-btn red active" data-color="red">🔴</button>
+          <button class="color-btn blue" data-color="blue">🔵</button>
+          <button class="color-btn green" data-color="green">🟢</button>
+          <button class="color-btn yellow" data-color="yellow">🟡</button>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-xl" id="btn-start-ai">Start Game</button>
+    </div>
+  </div>
+
+  <!-- Online Lobby -->
+  <div id="online-lobby-screen" class="screen">
+    <div class="screen-header">
+      <button class="btn-back" id="btn-back-online">←</button>
+      <h2>Online Lobby</h2>
+    </div>
+    <div class="lobby-content">
+      <div class="lobby-tabs">
+        <button class="tab-btn active" data-tab="quickplay">Quick Play</button>
+        <button class="tab-btn" data-tab="2v2">2 vs 2</button>
+      </div>
+      <div class="lobby-status" id="lobby-status">
+        <div class="searching-anim">
+          <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+        </div>
+        <p id="lobby-status-text">Searching for players...</p>
+      </div>
+      <div class="lobby-players" id="lobby-players"></div>
+      <button class="btn btn-danger" id="btn-cancel-match">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Private Room Screen -->
+  <div id="private-room-screen" class="screen">
+    <div class="screen-header">
+      <button class="btn-back" id="btn-back-private">←</button>
+      <h2>Private Room</h2>
+    </div>
+    <div class="room-content">
+      <div class="room-tabs">
+        <button class="tab-btn active" data-tab="create">Create Room</button>
+        <button class="tab-btn" data-tab="join">Join Room</button>
+      </div>
+      <div id="create-room-tab">
+        <button class="btn btn-primary btn-xl" id="btn-create-room">Create Room</button>
+        <div class="room-code-display" id="room-code-display" style="display:none">
+          <p>Room Code:</p>
+          <div class="room-code" id="room-code-value">------</div>
+          <button class="btn btn-small" id="btn-copy-code">📋 Copy</button>
+        </div>
+      </div>
+      <div id="join-room-tab" style="display:none">
+        <input type="text" id="room-code-input" class="text-input" placeholder="Enter 6-digit code" maxlength="6" />
+        <button class="btn btn-primary btn-xl" id="btn-join-room">Join Room</button>
+      </div>
+      <div class="room-players-list" id="room-players-list"></div>
+      <button class="btn btn-success btn-xl" id="btn-start-room-game" style="display:none">Start Game</button>
+    </div>
+  </div>
+
+  <!-- Game Screen -->
+  <div id="game-screen" class="screen">
+    <div class="game-layout">
+      <!-- Top HUD -->
+      <div class="game-hud-top" id="game-hud-top">
+        <div class="hud-left">
+          <button class="btn-icon-sm" id="btn-pause">⏸</button>
+          <div class="turn-timer" id="turn-timer">
+            <svg class="timer-ring" viewBox="0 0 36 36">
+              <circle class="timer-bg" cx="18" cy="18" r="15.9"/>
+              <circle class="timer-progress" id="timer-progress" cx="18" cy="18" r="15.9"/>
+            </svg>
+            <span id="timer-value">30</span>
+          </div>
+        </div>
+        <div class="hud-center">
+          <span class="turn-label" id="turn-label">Your Turn</span>
+        </div>
+        <div class="hud-right">
+          <button class="btn-icon-sm" id="btn-emoji">😀</button>
+          <button class="btn-icon-sm" id="btn-chat">💬</button>
+        </div>
+      </div>
+
+      <!-- Board Area -->
+      <div class="board-container" id="board-container">
+        <canvas id="game-canvas" width="600" height="600"></canvas>
+        <div class="tokens-layer" id="tokens-layer"></div>
+        <div class="dice-overlay" id="dice-overlay" style="display:none"></div>
+      </div>
+
+      <!-- Bottom HUD -->
+      <div class="game-hud-bottom" id="game-hud-bottom">
+        <div class="players-hud" id="players-hud"></div>
+        <div class="hud-action-row">
+          <div class="dice-3d" id="dice-3d">
+            <div class="dice-face front" id="dice-face">⚀</div>
+          </div>
+          <button class="btn btn-primary" id="btn-roll-dice" disabled>
+            Roll Dice
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Emoji Panel -->
+    <div class="emoji-panel" id="emoji-panel" style="display:none">
+      <div class="emoji-grid" id="emoji-grid"></div>
+    </div>
+
+    <!-- Chat Panel -->
+    <div class="chat-panel" id="chat-panel" style="display:none">
+      <div class="chat-header">
+        <h3>💬 Chat</h3>
+        <button class="btn-icon-sm" id="btn-close-chat">✕</button>
+      </div>
+      <div class="chat-messages" id="chat-messages"></div>
+      <div class="chat-input-row">
+        <input type="text" id="chat-input" class="text-input" placeholder="Type a message..." maxlength="100" />
+        <button class="btn btn-primary btn-small" id="btn-send-chat">Send</button>
+      </div>
+      <div class="chat-quick-replies">
+        <button class="quick-reply" data-msg="Hi!">Hi!</button>
+        <button class="quick-reply" data-msg="Good luck!">Good luck!</button>
+        <button class="quick-reply" data-msg="Nice move!">Nice move!</button>
+        <button class="quick-reply" data-msg="GG!">GG!</button>
+      </div>
+    </div>
+
+    <!-- Pause Menu -->
+    <div class="pause-overlay" id="pause-overlay" style="display:none">
+      <div class="pause-menu">
+        <h2>Game Paused</h2>
+        <button class="btn btn-primary" id="btn-resume">Resume</button>
+        <button class="btn btn-secondary" id="btn-settings-ingame">Settings</button>
+        <button class="btn btn-danger" id="btn-quit-game">Quit Game</button>
+      </div>
+    </div>
+
+    <!-- Win Screen -->
+    <div class="win-overlay" id="win-overlay" style="display:none">
+      <div class="win-content">
+        <div class="win-trophy">🏆</div>
+        <h1 class="win-title" id="win-title">You Win!</h1>
+        <div class="win-rewards" id="win-rewards">
+          <div class="reward-item"><span>+50</span> 🪙 Coins</div>
+          <div class="reward-item"><span>+100</span> ⭐ XP</div>
+        </div>
+        <div class="win-ad-slot" id="win-ad-slot"></div>
+        <button class="btn btn-primary btn-xl" id="btn-play-again">Play Again</button>
+        <button class="btn btn-secondary" id="btn-back-menu">Main Menu</button>
+      </div>
+      <canvas id="confetti-canvas"></canvas>
+    </div>
+  </div>
+
+  <!-- Leaderboard Screen -->
+  <div id="leaderboard-screen" class="screen">
+    <div class="screen-header">
+      <button class="btn-back" id="btn-back-leaderboard">←</button>
+      <h2>🏆 Leaderboard</h2>
+    </div>
+    <div class="leaderboard-tabs">
+      <button class="tab-btn active" data-tab="global">Global</button>
+      <button class="tab-btn" data-tab="friends">Friends</button>
+      <button class="tab-btn" data-tab="weekly">Weekly</button>
+    </div>
+    <div class="leaderboard-list" id="leaderboard-list"></div>
+  </div>
+
+  <!-- Settings Screen -->
+  <div id="settings-screen" class="screen">
+    <div class="screen-header">
+      <button class="btn-back" id="btn-back-settings">←</button>
+      <h2>⚙️ Settings</h2>
+    </div>
+    <div class="settings-content">
+      <div class="settings-section">
+        <h3>Audio</h3>
+        <div class="setting-row">
+          <label>Music</label>
+          <input type="range" id="music-volume" min="0" max="100" value="70" />
+        </div>
+        <div class="setting-row">
+          <label>Sound FX</label>
+          <input type="range" id="sfx-volume" min="0" max="100" value="100" />
+        </div>
+      </div>
+      <div class="settings-section">
+        <h3>Display</h3>
+        <div class="setting-row">
+          <label>Theme</label>
+          <div class="toggle-group">
+            <button class="toggle-btn active" data-theme="dark">Dark</button>
+            <button class="toggle-btn" data-theme="light">Light</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label>Animations</label>
+          <label class="switch">
+            <input type="checkbox" id="toggle-animations" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="setting-row">
+          <label>Vibration</label>
+          <label class="switch">
+            <input type="checkbox" id="toggle-vibration" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+      <div class="settings-section">
+        <h3>Account</h3>
+        <button class="btn btn-secondary" id="btn-change-name">Change Username</button>
+        <button class="btn btn-danger" id="btn-sign-out">Sign Out</button>
+      </div>
+      <div class="settings-section">
+        <h3>About</h3>
+        <p class="about-text">LudoLegends v1.0.0<br/>Made with ❤️</p>
+        <button class="btn btn-small" id="btn-privacy">Privacy Policy</button>
+        <button class="btn btn-small" id="btn-terms">Terms of Service</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Achievements Screen -->
+  <div id="achievements-screen" class="screen">
+    <div class="screen-header">
+      <button class="btn-back" id="btn-back-achievements">←</button>
+      <h2>🎖️ Achievements</h2>
+    </div>
+    <div class="achievements-list" id="achievements-list"></div>
+  </div>
+
+  <!-- Shop Screen -->
+  <div id="shop-screen" class="screen">
+    <div class="screen-header">
+      <button class="btn-back" id="btn-back-shop">←</button>
+      <h2>🛒 Shop</h2>
+      <div class="coins-display">
+        <span>🪙</span><span id="shop-coins">0</span>
+      </div>
+    </div>
+    <div class="shop-tabs">
+      <button class="tab-btn active" data-tab="tokens">Tokens</button>
+      <button class="tab-btn" data-tab="dice">Dice</button>
+      <button class="tab-btn" data-tab="coins">Coins</button>
+    </div>
+    <div class="shop-grid" id="shop-grid"></div>
+    <div class="rewarded-ad-btn">
+      <button class="btn btn-accent" id="btn-watch-ad">📺 Watch Ad → +50 Coins</button>
+    </div>
+  </div>
+
+  <!-- Friends Screen -->
+  <div id="friends-screen" class="screen">
+    <div class="screen-header">
+      <button class="btn-back" id="btn-back-friends">←</button>
+      <h2>👥 Friends</h2>
+    </div>
+    <div class="friends-search">
+      <input type="text" id="friend-search-input" class="text-input" placeholder="Search by username..." />
+      <button class="btn btn-primary" id="btn-search-friend">Search</button>
+    </div>
+    <div class="friends-list" id="friends-list"></div>
+    <div class="pending-requests" id="pending-requests"></div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Banner Ad Container -->
+  <div class="banner-ad-container" id="banner-ad-container" style="display:none">
+    <!-- AdMob banner ad will be injected here -->
+  </div>
+
+  <!-- Firebase SDK -->
+  <script type="module" src="js/firebase-config.js"></script>
+
+  <!-- Core Game Modules -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

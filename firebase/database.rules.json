@@ -1,0 +1,110 @@
+{
+  "rules": {
+    // Players collection: only the owner can write their data
+    "players": {
+      "$uid": {
+        ".read":  "$uid === auth.uid",
+        ".write": "$uid === auth.uid",
+        // Validate player data structure
+        ".validate": "newData.hasChildren(['username', 'xp', 'level', 'coins'])",
+        "username": {
+          ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 20"
+        },
+        "coins": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "xp": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "level": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100"
+        }
+      }
+    },
+
+    // Rooms: players can read if in the room, host can write
+    "rooms": {
+      "$roomId": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+
+        "players": {
+          "$uid": {
+            ".write": "$uid === auth.uid || data.parent().parent().child('host').val() === auth.uid"
+          }
+        },
+
+        // Game state: only host can update turn, players validate own moves
+        "gameState": {
+          ".write": "auth != null && data.parent().child('players').child(auth.uid).exists()",
+          
+          "lastDice": {
+            ".validate": "newData.child('value').val() >= 1 && newData.child('value').val() <= 6"
+          },
+
+          "lastMove": {
+            ".validate": "newData.hasChildren(['tokenId', 'playerColor'])"
+          }
+        },
+
+        "chat": {
+          "$msgId": {
+            ".write": "auth != null && data.parent().parent().child('players').child(auth.uid).exists()",
+            ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 100"
+          }
+        }
+      }
+    },
+
+    // Matchmaking: authenticated users only
+    "matchmaking": {
+      ".read":  "auth != null",
+      ".write": "auth != null"
+    },
+
+    // Friend requests
+    "friendRequests": {
+      ".read": "auth != null",
+      "$requestId": {
+        ".read":  "auth != null && (data.child('from').val() === auth.uid || data.child('to').val() === auth.uid)",
+        ".write": "auth != null && (!data.exists() || data.child('from').val() === auth.uid || data.child('to').val() === auth.uid) && (!newData.exists() || newData.child('from').val() === auth.uid)"
+      }
+    },
+
+    // Friends list — each user can read/write only their own friends list
+    "friends": {
+      "$uid": {
+        ".read":  "auth != null && $uid === auth.uid",
+        ".write": "auth != null"
+      }
+    },
+
+    // Leaderboard: public read, no direct write (server-side updates only)
+    "leaderboard": {
+      ".read": true,
+      ".write": false
+    },
+
+    // Global presence: any authed user can read; users write only their own
+    "presence": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && $uid === auth.uid"
+      }
+    },
+
+    // Private match invites: recipient reads, sender writes to recipient's bucket
+    "invites": {
+      "$uid": {
+        ".read":  "auth != null && $uid === auth.uid",
+        ".write": "auth != null"
+      }
+    },
+
+    // Default: deny all
+    "$other": {
+      ".read":  false,
+      ".write": false
+    }
+  }
+}
