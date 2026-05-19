@@ -29,6 +29,7 @@ dist/
 *.apk
 *.aab
 *.iml
+!releases/*.apk
 
 # Firebase
 .firebase/
