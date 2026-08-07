@@ -89,7 +89,7 @@ export class AudioManager {
     }
   }
 
-  _playTone(freq, duration, type) {
+  _playTone(freq, duration, type, volume = this.sfxVolume * 0.3) {
     if (!this.audioContext) return;
     const oscillator = this.audioContext.createOscillator();
     const gainNode = this.audioContext.createGain();
@@ -100,7 +100,7 @@ export class AudioManager {
     oscillator.type = type === 'noise' ? 'sawtooth' : type;
     oscillator.frequency.setValueAtTime(freq, this.audioContext.currentTime);
 
-    gainNode.gain.setValueAtTime(this.sfxVolume * 0.3, this.audioContext.currentTime);
+    gainNode.gain.setValueAtTime(Math.max(0.001, volume), this.audioContext.currentTime);
     gainNode.gain.exponentialRampToValueAtTime(0.001, this.audioContext.currentTime + duration);
 
     oscillator.start(this.audioContext.currentTime);
@@ -115,23 +115,28 @@ export class AudioManager {
 
     if (!this.enabled || this.isBackgrounded || this.musicVolume === 0) return;
 
-    // Generate ambient music with repeating pattern
+    // Generate a bright, playful loop that fits a casual board game.
     this._startAmbientMusic(trackName);
   }
 
   _startAmbientMusic(trackName) {
     if (!this.audioContext) return;
-    // Simple procedural music — replace with actual audio files in production
     const melody = trackName === 'menu'
-      ? [262, 294, 330, 349, 392]
-      : [196, 220, 247, 262, 294];
+      ? [523, 659, 784, 659, 698, 880, 784, 659]
+      : [392, 494, 587, 659, 587, 494, 440, 523];
 
     let step = 0;
     const playNote = () => {
       if (!this.currentMusicActive) return;
-      this._playTone(melody[step % melody.length], 0.4, 'triangle');
+      const accent = step % 4 === 0 ? 1.15 : 0.9;
+      this._playTone(
+        melody[step % melody.length],
+        0.22,
+        step % 2 === 0 ? 'triangle' : 'sine',
+        this.musicVolume * 0.11 * accent,
+      );
       step++;
-      this.currentMusicTimer = setTimeout(playNote, 500);
+      this.currentMusicTimer = setTimeout(playNote, 285);
     };
     this.currentMusicActive = true;
     playNote();

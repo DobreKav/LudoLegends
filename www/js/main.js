@@ -17,7 +17,7 @@ import { SettingsManager } from './settings.js';
 
 // Global app state
 window.App = {
-  version: '1.3.2',
+  version: '1.3.3',
   state: 'loading',
   currentGame: null,
   currentScreen: 'loading-screen',
