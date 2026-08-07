@@ -1,6 +1,7 @@
-{
+﻿{
   "project_info": {
     "project_number": "470791372938",
+    "firebase_url": "https://ludolegends-multyplayer-default-rtdb.firebaseio.com",
     "project_id": "ludolegends-multyplayer",
     "storage_bucket": "ludolegends-multyplayer.firebasestorage.app"
   },
@@ -13,6 +14,14 @@
         }
       },
       "oauth_client": [
+        {
+          "client_id": "470791372938-43bapg1jtdipbbllb75acme1j7s2ssci.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ludolegends.game",
+            "certificate_hash": "f73d1f082e9b388900982fb87a582bba205f54c6"
+          }
+        },
         {
           "client_id": "470791372938-uorgmr0ghc2plcqrq50afo2f8dnifc33.apps.googleusercontent.com",
           "client_type": 1,

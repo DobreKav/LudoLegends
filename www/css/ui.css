@@ -155,7 +155,7 @@
 
 /* Daily reward banner */
 .daily-reward-banner {
-  width: 100%;
+  width: min(100%, 400px);
   max-width: 400px;
   background: linear-gradient(135deg, #ff6b35, #ffd700);
   border-radius: var(--border-radius);
@@ -163,11 +163,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   color: #1a0533;
   font-weight: 700;
   font-size: 14px;
   box-shadow: 0 4px 20px rgba(255,107,53,0.4);
   animation: pulse-glow 2s ease-in-out infinite;
+}
+
+.daily-reward-banner span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.daily-reward-banner .btn {
+  flex-shrink: 0;
 }
 
 /* ============================================================
@@ -483,6 +493,32 @@
   flex-shrink: 0;
 }
 
+.lb-action {
+  margin-left: 8px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  color: #fff;
+  transition: transform 0.1s, opacity 0.2s;
+}
+.lb-action:active { transform: scale(0.92); }
+.lb-action:disabled { opacity: 0.6; cursor: default; }
+.lb-action-done {
+  background: rgba(255,255,255,0.08);
+  color: #9ca3af;
+  cursor: default;
+}
+
 /* ============================================================
    SETTINGS
    ============================================================ */
@@ -725,27 +761,34 @@
    ============================================================ */
 
 .players-hud {
-  display: flex;
-  gap: 8px;
-  flex: 1;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 18;
 }
 
 .player-hud-item {
-  flex: 1;
-  background: var(--bg-card);
-  border: 2px solid var(--border);
-  border-radius: var(--border-radius-sm);
-  padding: 8px;
+  position: absolute;
+  width: clamp(94px, 24vw, 132px);
+  min-height: 34px;
+  background: rgba(255,255,255,0.96);
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  padding: 5px 10px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 5px;
   transition: all var(--transition);
   min-width: 0;
+  pointer-events: none;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.16);
 }
 
 .player-hud-item.active-player {
   border-color: currentColor;
-  box-shadow: 0 0 10px currentColor;
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 32%, transparent), 0 8px 18px rgba(0,0,0,0.24);
+  z-index: 3;
 }
 
 .player-hud-red    { color: var(--color-red); }
@@ -754,27 +797,27 @@
 .player-hud-yellow { color: var(--color-yellow); }
 
 .hud-avatar {
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: var(--bg-input);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
   flex-shrink: 0;
   border: 2px solid currentColor;
 }
 
 .hud-info {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
 }
 
 .hud-name {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 900;
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -782,11 +825,56 @@
 }
 
 .hud-tokens {
-  display: flex;
-  gap: 2px;
-  font-size: 10px;
-  color: currentColor;
-  opacity: 0.7;
+  display: none;
+}
+
+.player-hud-pos-red {
+  left: 24%;
+  top: 17%;
+  transform: translate(-50%, -50%);
+}
+
+.player-hud-pos-blue {
+  left: 76%;
+  top: 17%;
+  transform: translate(-50%, -50%);
+}
+
+.player-hud-pos-green {
+  left: 76%;
+  top: 83%;
+  transform: translate(-50%, -50%);
+}
+
+.player-hud-pos-yellow {
+  left: 24%;
+  top: 83%;
+  transform: translate(-50%, -50%);
+}
+
+.player-hud-pos-red.active-player,
+.player-hud-pos-blue.active-player,
+.player-hud-pos-green.active-player,
+.player-hud-pos-yellow.active-player {
+  transform: translate(-50%, -50%) scale(1.18);
+}
+
+@media (max-width: 520px) {
+  .player-hud-item {
+    width: 96px;
+    min-height: 32px;
+    padding: 4px 8px;
+  }
+
+  .hud-avatar {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+  }
+
+  .hud-name {
+    font-size: 13px;
+  }
 }
 
 /* ============================================================
@@ -856,6 +944,7 @@
   box-shadow: var(--shadow);
   flex-direction: column;
   overflow: hidden;
+  pointer-events: auto;
 }
 
 .chat-header {
@@ -924,6 +1013,26 @@
 .chat-input-row .text-input {
   flex: 1;
   min-width: 0;
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: manipulation;
+  font-size: 16px;
+}
+
+#btn-send-chat {
+  flex-shrink: 0;
+  min-width: 58px;
+}
+
+@media (max-width: 520px) {
+  .chat-panel {
+    inset: 58px 8px 62px;
+    width: auto;
+    height: auto;
+    max-height: none;
+    border-radius: 8px;
+  }
 }
 
 .chat-quick-replies {

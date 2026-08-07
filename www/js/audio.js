@@ -14,6 +14,9 @@ export class AudioManager {
     this.musicTracks = {};
     this.audioContext = null;
     this.enabled = true;
+    this.isBackgrounded = false;
+    this.wasMusicPlayingBeforeBackground = false;
+    this.currentMusicName = null;
   }
 
   async init() {
@@ -63,7 +66,7 @@ export class AudioManager {
   }
 
   play(soundName) {
-    if (!this.enabled || !this.audioContext || this.sfxVolume === 0) return;
+    if (!this.enabled || this.isBackgrounded || !this.audioContext || this.sfxVolume === 0) return;
     try {
       // Resume context if suspended (mobile requirement)
       if (this.audioContext.state === 'suspended') {
@@ -108,8 +111,9 @@ export class AudioManager {
     // Background music via oscillator or audio file
     // In production, load actual MP3/OGG files
     this._stopCurrentMusic();
+    this.currentMusicName = trackName;
 
-    if (!this.enabled || this.musicVolume === 0) return;
+    if (!this.enabled || this.isBackgrounded || this.musicVolume === 0) return;
 
     // Generate ambient music with repeating pattern
     this._startAmbientMusic(trackName);
@@ -143,6 +147,25 @@ export class AudioManager {
 
   stopMusic() {
     this._stopCurrentMusic();
+    this.currentMusicName = null;
+  }
+
+  pauseForBackground() {
+    if (this.isBackgrounded) return;
+    this.isBackgrounded = true;
+    this.wasMusicPlayingBeforeBackground = Boolean(this.currentMusicActive && this.currentMusicName);
+    this._stopCurrentMusic();
+    this.audioContext?.suspend?.().catch(() => {});
+  }
+
+  resumeFromBackground() {
+    if (!this.isBackgrounded) return;
+    this.isBackgrounded = false;
+    this.audioContext?.resume?.().catch(() => {});
+    if (this.wasMusicPlayingBeforeBackground && this.currentMusicName && this.musicVolume > 0) {
+      this._startAmbientMusic(this.currentMusicName);
+    }
+    this.wasMusicPlayingBeforeBackground = false;
   }
 
   setMusicVolume(vol) {

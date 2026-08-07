@@ -31,6 +31,14 @@ dist/
 *.iml
 !releases/*.apk
 
+# Local review/test artifacts
+.chrome-*/
+.play-console-profile/
+tools/
+store-assets/
+ludolegends-upload-certificate.pem
+android/google-services.json
+
 # Firebase
 .firebase/
 firebase-debug.log

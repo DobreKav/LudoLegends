@@ -7,15 +7,15 @@
 export class AdManager {
   constructor() {
     this.initialized = false;
-    this.matchesPlayed = 0;
-    this.INTERSTITIAL_INTERVAL = 5; // show interstitial every 5 matches
     this.bannerShown = false;
+    this.interstitialReady = false;
+    this.interstitialShowing = false;
 
     // AdMob Ad Unit IDs — replace with real IDs from AdMob console
     this.adUnits = {
-      banner:       'ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX',
-      interstitial: 'ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX',
-      rewarded:     'ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX',
+      banner:       'ca-app-pub-6712618117141930/1086778545',
+      interstitial: 'ca-app-pub-6712618117141930/7266008231',
+      rewarded:     'ca-app-pub-6712618117141930/3981369344',
     };
 
     // Test Ad IDs (use these during development)
@@ -25,7 +25,8 @@ export class AdManager {
       rewarded:     'ca-app-pub-3940256099942544/5224354917',
     };
 
-    this.useTestAds = true; // Set to false in production
+    // Keep test ads enabled until the real Ludo Legends AdMob units are created.
+    this.useTestAds = false;
   }
 
   get activeAdUnits() {
@@ -35,8 +36,8 @@ export class AdManager {
   async init() {
     try {
       // Check if Capacitor AdMob plugin is available
-      if (window.Capacitor && window.Capacitor.isPluginAvailable('AdMob')) {
-        const { AdMob } = await import('@capacitor-community/admob');
+      if (window.Capacitor?.isNativePlatform?.() && window.Capacitor.isPluginAvailable('AdMob')) {
+        const AdMob = window.Capacitor.Plugins.AdMob;
         this.admob = AdMob;
 
         await AdMob.initialize({
@@ -47,6 +48,7 @@ export class AdManager {
 
         this.initialized = true;
         console.log('[Ads] AdMob initialized');
+        await this._prepareInterstitial();
       } else {
         // Running in browser — use mock ads
         this.initialized = true;
@@ -84,11 +86,10 @@ export class AdManager {
         return;
       }
 
-      const { BannerAdSize, BannerAdPosition } = await import('@capacitor-community/admob');
       await this.admob.showBanner({
         adId: this.activeAdUnits.banner,
-        adSize: BannerAdSize.ADAPTIVE_BANNER,
-        position: BannerAdPosition.BOTTOM_CENTER,
+        adSize: 'ADAPTIVE_BANNER',
+        position: 'BOTTOM_CENTER',
         margin: 0,
         isTesting: this.useTestAds,
       });
@@ -155,27 +156,72 @@ export class AdManager {
   }
 
   // ============================================================
-  // INTERSTITIAL AD (every N matches, never during gameplay)
+  // INTERSTITIAL AD (after every completed match, never during gameplay)
   // ============================================================
 
-  async showInterstitialIfReady() {
-    this.matchesPlayed++;
-    if (this.matchesPlayed % this.INTERSTITIAL_INTERVAL !== 0) return;
-
+  async showInterstitialAfterMatch() {
+    if (!this.initialized || this.interstitialShowing) return false;
+    this.interstitialShowing = true;
     try {
       if (this.isMock) {
-        // Don't show mock interstitials to avoid disruption
-        return;
+        await this._showMockInterstitial();
+        return true;
       }
+      if (!this.interstitialReady) await this._prepareInterstitial();
+      if (!this.interstitialReady) return false;
+      await this.admob.showInterstitial();
+      this.interstitialReady = false;
+      return true;
+    } catch (err) {
+      console.warn('[Ads] Interstitial ad error:', err);
+      return false;
+    } finally {
+      this.interstitialShowing = false;
+      if (!this.isMock) this._prepareInterstitial();
+    }
+  }
 
+  // Backwards-compatible alias for older callers.
+  async showInterstitialIfReady() {
+    return this.showInterstitialAfterMatch();
+  }
+
+  async _prepareInterstitial() {
+    if (!this.admob || this.interstitialReady) return;
+    try {
       await this.admob.prepareInterstitial({
         adId: this.activeAdUnits.interstitial,
         isTesting: this.useTestAds,
       });
-      await this.admob.showInterstitial();
+      this.interstitialReady = true;
     } catch (err) {
-      console.warn('[Ads] Interstitial ad error:', err);
+      this.interstitialReady = false;
+      console.warn('[Ads] Interstitial preload error:', err);
     }
+  }
+
+  async _showMockInterstitial() {
+    const overlay = document.createElement('div');
+    overlay.className = 'mock-interstitial-ad';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-label', 'Test interstitial ad');
+    overlay.innerHTML =
+      '<div class="mock-interstitial-card">' +
+        '<span class="ad-label">Test Ad</span>' +
+        '<strong>Ludo Legends interstitial</strong>' +
+        '<span>Shown after a completed match</span>' +
+        '<button type="button" aria-label="Close test interstitial">Continue</button>' +
+      '</div>';
+    document.body.appendChild(overlay);
+    document.dispatchEvent(new CustomEvent('ads:interstitial-shown'));
+    await new Promise(resolve => {
+      const close = () => {
+        overlay.remove();
+        resolve();
+      };
+      overlay.querySelector('button')?.addEventListener('click', close, { once: true });
+      setTimeout(close, 3000);
+    });
   }
 
   _delay(ms) {

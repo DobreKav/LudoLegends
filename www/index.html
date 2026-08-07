@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1a0533" />
   <title>LudoLegends</title>
   <link rel="manifest" href="manifest.json" />
@@ -206,20 +206,19 @@
       <div class="board-container" id="board-container">
         <canvas id="game-canvas" width="600" height="600"></canvas>
         <div class="tokens-layer" id="tokens-layer"></div>
-        <div class="dice-overlay" id="dice-overlay" style="display:none"></div>
+        <div class="players-hud" id="players-hud"></div>
+        <div class="dice-overlay" id="dice-overlay">
+          <button class="board-roll-control btn btn-primary" id="btn-roll-dice" disabled>
+            <span class="dice-3d" id="dice-3d" aria-hidden="true">
+              <span class="dice-face front" id="dice-face">1</span>
+            </span>
+            <span class="roll-label">Roll Dice</span>
+          </button>
+        </div>
       </div>
 
       <!-- Bottom HUD -->
       <div class="game-hud-bottom" id="game-hud-bottom">
-        <div class="players-hud" id="players-hud"></div>
-        <div class="hud-action-row">
-          <div class="dice-3d" id="dice-3d">
-            <div class="dice-face front" id="dice-face">⚀</div>
-          </div>
-          <button class="btn btn-primary" id="btn-roll-dice" disabled>
-            Roll Dice
-          </button>
-        </div>
       </div>
     </div>
 
@@ -236,7 +235,7 @@
       </div>
       <div class="chat-messages" id="chat-messages"></div>
       <div class="chat-input-row">
-        <input type="text" id="chat-input" class="text-input" placeholder="Type a message..." maxlength="100" />
+        <input type="text" id="chat-input" class="text-input" placeholder="Type a message..." maxlength="100" inputmode="text" autocomplete="off" enterkeyhint="send" />
         <button class="btn btn-primary btn-small" id="btn-send-chat">Send</button>
       </div>
       <div class="chat-quick-replies">
@@ -254,6 +253,18 @@
         <button class="btn btn-primary" id="btn-resume">Resume</button>
         <button class="btn btn-secondary" id="btn-settings-ingame">Settings</button>
         <button class="btn btn-danger" id="btn-quit-game">Quit Game</button>
+      </div>
+    </div>
+
+    <div class="surprise-overlay" id="surprise-overlay" style="display:none">
+      <div class="surprise-dialog">
+        <div class="surprise-star">★</div>
+        <h2 id="surprise-title">Star Surprise</h2>
+        <p id="surprise-message">Do you want to draw a surprise?</p>
+        <div class="surprise-actions" id="surprise-actions">
+          <button class="btn btn-primary" id="btn-surprise-yes">Yes</button>
+          <button class="btn btn-secondary" id="btn-surprise-no">No</button>
+        </div>
       </div>
     </div>
 
@@ -337,7 +348,7 @@
       </div>
       <div class="settings-section">
         <h3>About</h3>
-        <p class="about-text">LudoLegends v1.0.0<br/>Made with ❤️</p>
+        <p class="about-text">LudoLegends <span id="app-version">v—</span><br/>Made with ❤️</p>
         <button class="btn btn-small" id="btn-privacy">Privacy Policy</button>
         <button class="btn btn-small" id="btn-terms">Terms of Service</button>
       </div>

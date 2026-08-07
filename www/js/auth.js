@@ -29,7 +29,22 @@ export class AuthManager {
     onAuthStateChanged(auth, async (user) => {
       this.currentUser = user;
       if (user) {
-        await this._loadOrCreateProfile(user);
+        // Multiplayer only needs Firebase Auth + RTDB. Do not block the
+        // connection if a profile/Firestore write is temporarily unavailable.
+        try {
+          await this._loadOrCreateProfile(user);
+        } catch (err) {
+          console.warn('[Auth] Profile sync unavailable; continuing online:', err);
+          this.userProfile = {
+            uid: user.uid,
+            username: user.displayName || `Player_${user.uid.substring(0, 6)}`,
+            avatar: user.photoURL || null,
+            coins: 0,
+            xp: 0,
+            level: 1,
+            isGuest: user.isAnonymous,
+          };
+        }
       } else {
         this.userProfile = null;
       }
@@ -68,9 +83,14 @@ export class AuthManager {
   }
 
   async _signInWithGoogleNative() {
-    const { FirebaseAuthentication } = window.Capacitor.Plugins;
-    const result = await FirebaseAuthentication.signInWithGoogle();
-    const credential = GoogleAuthProvider.credential(result.credential?.idToken);
+    const FirebaseAuthentication = window.Capacitor?.Plugins?.FirebaseAuthentication;
+    if (!FirebaseAuthentication) throw new Error('Native Google authentication plugin is unavailable');
+    const result = await FirebaseAuthentication.signInWithGoogle({
+      scopes: ['profile', 'email'],
+    });
+    const idToken = result.credential?.idToken;
+    if (!idToken) throw new Error('Google did not return an ID token. Check Firebase SHA certificates.');
+    const credential = GoogleAuthProvider.credential(idToken);
     const userCredential = await signInWithCredential(auth, credential);
     this.currentUser = userCredential.user;
     return userCredential.user;
@@ -96,8 +116,33 @@ export class AuthManager {
     }
   }
 
+  /**
+   * Multiplayer identity for this installation.
+   *
+   * Google accounts can be logged in on several phones at the same time.
+   * That is useful for profiles, but it is unnecessary for matchmaking and
+   * made the old room ownership logic ambiguous. Each installation now gets
+   * its own anonymous Firebase UID for online play.
+   */
+  async ensureDeviceIdentity() {
+    if (this.currentUser?.isAnonymous) return this.currentUser;
+
+    // Drop an existing Google session for online play. This does not delete
+    // the Google account or the player's saved data.
+    if (this.currentUser) {
+      await signOut(auth);
+      this.currentUser = null;
+      this.userProfile = null;
+    }
+
+    return this.signInAsGuest();
+  }
+
   async signOutUser() {
     try {
+      if (window.Capacitor?.isNativePlatform()) {
+        await window.Capacitor?.Plugins?.FirebaseAuthentication?.signOut();
+      }
       await signOut(auth);
     } catch (err) {
       console.error('[Auth] Sign out error:', err);

@@ -5,7 +5,7 @@
 
 import { AuthManager } from './auth.js';
 import { GameEngine } from './game-engine.js';
-import { MultiplayerManager } from './multiplayer.js';
+import { MultiplayerManager } from './multiplayer-v2.js';
 import { AISystem } from './ai.js';
 import { UIManager } from './ui.js';
 import { AudioManager } from './audio.js';
@@ -17,7 +17,7 @@ import { SettingsManager } from './settings.js';
 
 // Global app state
 window.App = {
-  version: '1.0.0',
+  version: '1.3.2',
   state: 'loading',
   currentGame: null,
   currentScreen: 'loading-screen',
@@ -50,6 +50,7 @@ class LudoLegendsApp {
       this.updateLoadingProgress(20, 'Loading audio...');
       this.audio = new AudioManager(this.settings);
       await this.audio.init();
+      this.setupAppLifecycle();
 
       this.updateLoadingProgress(35, 'Connecting to server...');
       this.auth = new AuthManager();
@@ -131,6 +132,21 @@ class LudoLegendsApp {
 
   delay(ms) {
     return new Promise(r => setTimeout(r, ms));
+  }
+
+  setupAppLifecycle() {
+    const setActive = (isActive) => {
+      if (isActive) this.audio?.resumeFromBackground();
+      else this.audio?.pauseForBackground();
+    };
+
+    document.addEventListener('visibilitychange', () => setActive(!document.hidden));
+    window.addEventListener('pagehide', () => setActive(false));
+    window.addEventListener('pageshow', () => setActive(true));
+
+    window.Capacitor?.Plugins?.App?.addListener?.('appStateChange', ({ isActive }) => {
+      setActive(isActive);
+    });
   }
 }
 

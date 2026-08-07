@@ -10,6 +10,7 @@ export class UIManager {
     this.screenHistory = [];
     this.toastQueue = [];
     this.isToastShowing = false;
+    this.lastUnreadChatId = null;
   }
 
   init() {
@@ -23,7 +24,11 @@ export class UIManager {
     this._buildShopGrid();
     this._buildAchievementsList();
     this._initPlayersHUD();
+    this._updateAppVersionLabel();
     window.addEventListener('resize', () => this._onResize());
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) this._syncNativeFullscreen();
+    });
   }
 
   // ============================================================
@@ -48,6 +53,10 @@ export class UIManager {
     next.classList.add('active');
     next.classList.remove('screen-exit');
     this.currentScreen = screenId;
+    if (window.App) {
+      window.App.currentScreen = screenId;
+      window.App.state = screenId.replace(/-screen$/, '');
+    }
 
     // Play navigation sound
     this.app.audio?.play('tap');
@@ -64,6 +73,7 @@ export class UIManager {
   }
 
   _onScreenShow(screenId) {
+    this._syncNativeFullscreen();
     switch (screenId) {
       case 'main-menu':
         this._updateMainMenuUI();
@@ -85,6 +95,12 @@ export class UIManager {
       case 'shop-screen':
         this._renderShop();
         break;
+      case 'settings-screen':
+        this._updateAppVersionLabel();
+        break;
+      case 'private-room-screen':
+        if (!this.app.multiplayer?.currentRoomId) this._resetPrivateRoomUI();
+        break;
     }
   }
 
@@ -97,13 +113,15 @@ export class UIManager {
       this.showScreen('ai-setup-screen');
     });
 
-    document.getElementById('btn-online')?.addEventListener('click', () => {
-      if (!this.app.auth.isLoggedIn()) {
-        this._showLoginPrompt();
-        return;
+    document.getElementById('btn-online')?.addEventListener('click', async () => {
+      try {
+        await this.app.auth.ensureDeviceIdentity();
+        this.showScreen('online-lobby-screen');
+        this._startMatchmaking('2player');
+      } catch (err) {
+        console.error('[UI] Online identity failed:', err);
+        this.showToast(err?.message || 'Could not connect to online play.');
       }
-      this.showScreen('online-lobby-screen');
-      this._startMatchmaking('2player');
     });
 
     document.getElementById('btn-private-room')?.addEventListener('click', () => {
@@ -188,7 +206,7 @@ export class UIManager {
     });
 
     document.getElementById('btn-start-room-game')?.addEventListener('click', () => {
-      this.app.multiplayer.startGame();
+      this._startPrivateRoomGame();
     });
 
     document.getElementById('btn-cancel-match')?.addEventListener('click', () => {
@@ -236,31 +254,40 @@ export class UIManager {
     document.getElementById('btn-chat')?.addEventListener('click', () => {
       const panel = document.getElementById('chat-panel');
       if (!panel) return;
-      panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+      const opening = panel.style.display === 'none';
+      panel.style.display = opening ? 'flex' : 'none';
+      panel.setAttribute('aria-hidden', opening ? 'false' : 'true');
       // Scroll to bottom on open
       const msgs = document.getElementById('chat-messages');
       if (msgs) msgs.scrollTop = msgs.scrollHeight;
+      if (opening) setTimeout(() => document.getElementById('chat-input')?.focus(), 50);
       // Clear unread badge
       document.getElementById('btn-chat')?.classList.remove('has-unread');
     });
 
     document.getElementById('btn-close-chat')?.addEventListener('click', () => {
       const panel = document.getElementById('chat-panel');
-      if (panel) panel.style.display = 'none';
+      if (panel) {
+        panel.style.display = 'none';
+        panel.setAttribute('aria-hidden', 'true');
+      }
     });
 
-    document.getElementById('btn-send-chat')?.addEventListener('click', () => {
-      this._sendChatFromInput();
+    document.getElementById('btn-send-chat')?.addEventListener('click', async () => {
+      await this._sendChatFromInput();
     });
 
-    document.getElementById('chat-input')?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') this._sendChatFromInput();
+    document.getElementById('chat-input')?.addEventListener('keydown', async (e) => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        await this._sendChatFromInput();
+      }
     });
 
     document.querySelectorAll('.quick-reply').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const msg = btn.dataset.msg;
-        if (msg) this.app.multiplayer?.sendChatMessage(msg);
+        if (msg) await this._sendChatText(msg);
       });
     });
 
@@ -338,8 +365,6 @@ export class UIManager {
   _bindScreenBackButtons() {
     const backBtns = [
       ['btn-back-ai', 'main-menu'],
-      ['btn-back-online', 'main-menu'],
-      ['btn-back-private', 'main-menu'],
       ['btn-back-leaderboard', 'main-menu'],
       ['btn-back-settings', 'main-menu'],
       ['btn-back-achievements', 'main-menu'],
@@ -348,6 +373,17 @@ export class UIManager {
     ];
     backBtns.forEach(([id, target]) => {
       document.getElementById(id)?.addEventListener('click', () => this.showScreen(target));
+    });
+
+    document.getElementById('btn-back-online')?.addEventListener('click', () => {
+      // Leaving the lobby must also release the waiting room. Otherwise the
+      // next Quick Play attempt can reconnect to an abandoned room.
+      this.app.multiplayer?.cancelMatchmaking();
+      this.showScreen('main-menu');
+    });
+
+    document.getElementById('btn-back-private')?.addEventListener('click', () => {
+      this._leavePrivateRoom();
     });
   }
 
@@ -368,7 +404,7 @@ export class UIManager {
     const diceEl = document.getElementById('dice-3d');
     if (diceEl) {
       diceEl.classList.add('rolling');
-      setTimeout(() => diceEl.classList.remove('rolling'), 600);
+      setTimeout(() => diceEl.classList.remove('rolling'), 900);
     }
 
     const value = this.app.game?.rollDice();
@@ -379,9 +415,7 @@ export class UIManager {
   }
 
   _updateDiceDisplay(value) {
-    const faces = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
-    const faceEl = document.getElementById('dice-face');
-    if (faceEl) faceEl.textContent = faces[value] || value;
+    this.app.game?._setDiceFace(value, true);
   }
 
   _startAIGame() {
@@ -395,12 +429,31 @@ export class UIManager {
 
     const allColors = ['red', 'blue', 'green', 'yellow'];
     const playerColors = [myColor, ...allColors.filter(c => c !== myColor).slice(0, playerCount - 1)];
+    const profile = this.app.auth?.userProfile || {};
+    const playerData = playerColors.map((color, index) => {
+      if (index === 0) {
+        return {
+          uid: this.app.auth?.currentUser?.uid || null,
+          name: profile.username || 'Player',
+          avatar: profile.avatar || null,
+        };
+      }
+      return {
+        uid: null,
+        name: `AI ${index}`,
+        avatar: null,
+      };
+    });
+
+    const pauseOverlay = document.getElementById('pause-overlay');
+    if (pauseOverlay) pauseOverlay.style.display = 'none';
 
     this.app.game?.initGame({
       mode: 'ai',
       playerCount,
       playerColors,
       aiDifficulty: difficulty,
+      playerData,
     });
 
     // Record AI match result + reward
@@ -434,9 +487,6 @@ export class UIManager {
 
   async _startMatchmaking(mode) {
     try {
-      await this.app.multiplayer?.startMatchmaking(mode);
-      document.getElementById('lobby-status-text').textContent = 'Searching for players... (1/2)';
-
       this.app.multiplayer.onRoomUpdate = (room) => {
         this._updateLobbyUI(room);
         const joined = Object.keys(room.players || {}).length;
@@ -458,6 +508,14 @@ export class UIManager {
         this.showToast('No players found. Try again!');
         this.goBack();
       };
+
+      await this.app.multiplayer?.startMatchmaking(mode);
+      document.getElementById('lobby-status-text').textContent = 'Searching for players... (1/2)';
+
+      const room = await this.app.multiplayer?.getCurrentRoom?.();
+      if (room) {
+        this.app.multiplayer.onRoomUpdate?.(room);
+      }
     } catch (err) {
       console.error('[UI] Matchmaking error:', err);
       this.showToast(err.message || 'Matchmaking failed. Please try again.');
@@ -466,22 +524,52 @@ export class UIManager {
   }
 
   async _createPrivateRoom() {
+    const btn = document.getElementById('btn-create-room');
     try {
+      if (this.app.multiplayer?.currentRoomId) {
+        await this.app.multiplayer.leaveRoom();
+        this._resetPrivateRoomUI();
+      }
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Creating...';
+      }
+      await this._ensurePrivateRoomIdentity();
       const code = await this.app.multiplayer?.createPrivateRoom(4);
       document.getElementById('room-code-value').textContent = code;
       document.getElementById('room-code-display').style.display = 'block';
-      document.getElementById('btn-start-room-game').style.display = 'block';
+      const startBtn = document.getElementById('btn-start-room-game');
+      startBtn.style.display = 'block';
+      startBtn.disabled = true;
+      startBtn.textContent = 'Waiting for another player...';
 
       this.app.multiplayer.onRoomUpdate = (room) => {
         this._updateRoomPlayersUI(room);
       };
+      this.app.multiplayer.onGameStart = (room) => {
+        this._initOnlineGame(room);
+      };
+
+      const room = await this.app.multiplayer?.getCurrentRoom?.();
+      if (room) this.app.multiplayer.onRoomUpdate?.(room);
     } catch (err) {
+      console.error('[UI] Create private room error:', err);
       this.showToast(`Error: ${err.message}`);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Create Room';
+      }
     }
   }
 
   async _joinPrivateRoom(code) {
     try {
+      if (this.app.multiplayer?.currentRoomId) {
+        await this.app.multiplayer.leaveRoom();
+        this._resetPrivateRoomUI();
+      }
+      await this._ensurePrivateRoomIdentity();
       await this.app.multiplayer?.joinPrivateRoom(code);
       this.showToast('Joined room!');
 
@@ -494,6 +582,81 @@ export class UIManager {
     } catch (err) {
       this.showToast(`Error: ${err.message}`);
     }
+  }
+
+  async _startPrivateRoomGame() {
+    const btn = document.getElementById('btn-start-room-game');
+    try {
+      if (!this.app.multiplayer?.isHost) {
+        this.showToast('Only the room creator can start the game.');
+        return;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Starting...';
+      }
+
+      await this.app.multiplayer.startGame();
+    } catch (err) {
+      console.error('[UI] Start private room game error:', err);
+      this.showToast(err?.message || 'Could not start game.');
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Start Game';
+      }
+    }
+  }
+
+  async _leavePrivateRoom() {
+    try {
+      await this.app.multiplayer?.leaveRoom();
+    } catch (err) {
+      console.warn('[UI] Leave private room failed:', err);
+    } finally {
+      this._resetPrivateRoomUI();
+      this.showScreen('main-menu');
+    }
+  }
+
+  _resetPrivateRoomUI() {
+    const codeDisplay = document.getElementById('room-code-display');
+    const codeValue = document.getElementById('room-code-value');
+    const playersList = document.getElementById('room-players-list');
+    const startBtn = document.getElementById('btn-start-room-game');
+    const createBtn = document.getElementById('btn-create-room');
+    const input = document.getElementById('room-code-input');
+
+    if (codeDisplay) codeDisplay.style.display = 'none';
+    if (codeValue) codeValue.textContent = '------';
+    if (playersList) playersList.innerHTML = '';
+    if (input) input.value = '';
+    if (startBtn) {
+      startBtn.style.display = 'none';
+      startBtn.disabled = false;
+      startBtn.textContent = 'Start Game';
+    }
+    if (createBtn) {
+      createBtn.disabled = false;
+      createBtn.textContent = 'Create Room';
+    }
+  }
+
+  _syncNativeFullscreen() {
+    const statusBar = window.Capacitor?.Plugins?.StatusBar;
+    if (!window.Capacitor?.isNativePlatform?.() || !statusBar) return;
+
+    if (this.currentScreen === 'game-screen') {
+      statusBar.hide?.().catch?.(() => {});
+    } else {
+      statusBar.show?.().catch?.(() => {});
+    }
+  }
+
+  async _ensurePrivateRoomIdentity() {
+    const user = await this.app.auth?.ensureDeviceIdentity();
+    if (!user) throw new Error('Could not sign in to Firebase');
+    return user;
   }
 
   _updateLobbyUI(room) {
@@ -520,6 +683,14 @@ export class UIManager {
         ${p.ready ? '<span class="ready-badge">Ready</span>' : ''}
       </div>
     `).join('');
+
+    const startBtn = document.getElementById('btn-start-room-game');
+    if (startBtn && this.app.multiplayer?.isHost) {
+      const canStart = players.length >= 2;
+      startBtn.style.display = 'block';
+      startBtn.disabled = !canStart;
+      startBtn.textContent = canStart ? `Start Game (${players.length} players)` : 'Waiting for another player...';
+    }
   }
 
   _initOnlineGame(room) {
@@ -531,8 +702,8 @@ export class UIManager {
     const playerData = players.map(p => ({ uid: p.uid, name: p.name, avatar: p.avatar }));
 
     // Identify my color
-    const myUid = this.app.auth?.currentUser?.uid;
-    const myPlayerInfo = players.find(p => p.uid === myUid);
+    const myPlayerId = this.app.multiplayer?.myPlayerId;
+    const myPlayerInfo = players.find(p => p.uid === myPlayerId);
     const myColor = myPlayerInfo?.color || playerColors[0];
 
     this.app.game?.initGame({
@@ -563,6 +734,8 @@ export class UIManager {
               stretchPos: token.stretchPos,
             });
           }
+        } else if (event.type === 'capture' && event.capturedByColor === myColor) {
+          await this.app.multiplayer.syncCapturedToken(event.tokenId, event.capturedByColor);
         } else if (event.type === 'nextTurn') {
           // Only the player whose turn JUST ENDED should sync the new turn index
           await this.app.multiplayer.syncNextTurn(this.app.game.currentPlayerIndex);
@@ -583,6 +756,10 @@ export class UIManager {
       if (lastMove) {
         this.app.game?.applyRemoteMove(lastMove.tokenId, lastMove.playerColor, lastDice?.value);
       }
+    };
+
+    this.app.multiplayer.onOpponentCapture = (tokenId) => {
+      this.app.game?.applyRemoteCapture(tokenId);
     };
 
     // Firebase authoritative turn change → apply locally
@@ -653,7 +830,7 @@ export class UIManager {
         el.className = `token token-${token.color}`;
         el.id = `token-${token.id}`;
         el.dataset.tokenId = token.id;
-        el.innerHTML = `<div class="token-inner"></div><span class="token-play-icon">▶</span>`;
+        el.innerHTML = '<div class="token-inner"></div>';
         el.style.left = `${token.x}px`;
         el.style.top = `${token.y}px`;
         el.addEventListener('click', () => {
@@ -674,7 +851,7 @@ export class UIManager {
     const players = this.app.game?.players || [];
     players.forEach(player => {
       const el = document.createElement('div');
-      el.className = `player-hud-item player-hud-${player.color}`;
+      el.className = `player-hud-item player-hud-${player.color} player-hud-pos-${player.color}`;
       el.id = `hud-${player.color}`;
       el.innerHTML = `
         <div class="hud-avatar">${player.avatar ? `<img src="${player.avatar}" />` : player.name[0]}</div>
@@ -722,13 +899,38 @@ export class UIManager {
   // CHAT
   // ============================================================
 
-  _sendChatFromInput() {
+  async _sendChatFromInput() {
     const input = document.getElementById('chat-input');
     if (!input) return;
     const text = input.value.trim();
     if (!text) return;
-    this.app.multiplayer?.sendChatMessage(text);
-    input.value = '';
+    const sent = await this._sendChatText(text);
+    if (sent) input.value = '';
+    input.focus();
+  }
+
+  async _sendChatText(text) {
+    const multiplayer = this.app.multiplayer;
+    const sendButton = document.getElementById('btn-send-chat');
+    if (!multiplayer?.currentRoomId) {
+      this.showToast('Chat is available during an online match');
+      return false;
+    }
+    if (!multiplayer.myUid) {
+      this.showToast('Sign in to use chat');
+      return false;
+    }
+    if (sendButton) sendButton.disabled = true;
+    try {
+      await multiplayer.sendChatMessage(text);
+      return true;
+    } catch (err) {
+      console.error('[UI] Chat send failed', err);
+      this.showToast('Message failed to send. Try again.');
+      return false;
+    } finally {
+      if (sendButton) sendButton.disabled = false;
+    }
   }
 
   _renderChatMessages(messages) {
@@ -755,8 +957,15 @@ export class UIManager {
     // Show unread badge if panel is closed
     const panel = document.getElementById('chat-panel');
     const btn = document.getElementById('btn-chat');
-    if (panel && btn && panel.style.display === 'none' && messages.length) {
+    const newest = messages[messages.length - 1];
+    const hasNewOpponentMessage =
+      newest && newest.id !== this.lastUnreadChatId && newest.uid !== myUid;
+    this.lastUnreadChatId = newest?.id || this.lastUnreadChatId;
+
+    if (panel && btn && panel.style.display === 'none' && hasNewOpponentMessage) {
       btn.classList.add('has-unread');
+    } else if (panel && btn && panel.style.display !== 'none') {
+      btn.classList.remove('has-unread');
     }
   }
 
@@ -778,6 +987,21 @@ export class UIManager {
       const snap = await getDocs(q);
 
       const myUid = this.app.auth.currentUser?.uid;
+
+      // Load current friends + pending outgoing requests so we can choose the right button state
+      const mp = this.app.multiplayer;
+      let friendUids = new Set();
+      let pendingUids = new Set();
+      try {
+        if (mp && myUid) {
+          const friends = await mp.getFriends();
+          Object.keys(friends || {}).forEach(uid => friendUids.add(uid));
+          const reqs = await mp.getPendingFriendRequests();
+          // Pending requests addressed to me (incoming) — treat as already linked
+          (reqs || []).forEach(r => { if (r.from) pendingUids.add(r.from); });
+        }
+      } catch (e) { console.warn('[UI] leaderboard friends preload failed', e); }
+
       let html = '';
       let rank = 1;
       let foundMe = false;
@@ -786,6 +1010,7 @@ export class UIManager {
         const isMe = d.id === myUid;
         if (isMe) foundMe = true;
         const medal = rank <= 3 ? ['🥇','🥈','🥉'][rank-1] : `#${rank}`;
+        const action = this._leaderboardActionHtml(d.id, p.username || 'Player', isMe, friendUids, pendingUids);
         html += `
           <div class="leaderboard-row ${isMe ? 'leaderboard-me' : ''}">
             <span class="lb-rank">${medal}</span>
@@ -795,6 +1020,7 @@ export class UIManager {
               <span class="lb-stats">${p.wins || 0}W · ${p.losses || 0}L · ${p.gamesPlayed || 0} games</span>
             </div>
             <span class="lb-level">Lv.${p.level || 1}</span>
+            ${action}
           </div>
         `;
         rank++;
@@ -823,10 +1049,53 @@ export class UIManager {
       }
 
       list.innerHTML = html || '<p class="empty-state">No players yet!</p>';
+      this._bindLeaderboardAddFriendButtons(list);
     } catch (err) {
       console.error('[UI] _loadLeaderboard error', err);
       list.innerHTML = '<p class="error-state">Failed to load leaderboard.</p>';
     }
+  }
+
+  _leaderboardActionHtml(uid, name, isMe, friendUids, pendingUids) {
+    if (isMe || !uid) return '';
+    if (friendUids && friendUids.has(uid)) {
+      return `<span class="lb-action lb-action-done" title="Already friends">✓</span>`;
+    }
+    if (pendingUids && pendingUids.has(uid)) {
+      return `<span class="lb-action lb-action-done" title="Request pending">…</span>`;
+    }
+    return `<button class="lb-action lb-add-friend" data-add-friend="${this._escape(uid)}" data-name="${this._escape(name)}" title="Add friend">+👤</button>`;
+  }
+
+  _bindLeaderboardAddFriendButtons(container) {
+    if (!container) return;
+    container.querySelectorAll('button.lb-add-friend').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const uid = btn.dataset.addFriend;
+        const name = btn.dataset.name || 'Player';
+        if (!uid) return;
+        const mp = this.app.multiplayer;
+        if (!mp || !mp.myUid) {
+          this.showToast('Sign in to add friends');
+          return;
+        }
+        if (uid === mp.myUid) return;
+        btn.disabled = true;
+        const original = btn.innerHTML;
+        btn.innerHTML = '…';
+        try {
+          await mp.sendFriendRequest(uid, name);
+          btn.outerHTML = `<span class="lb-action lb-action-done" title="Request sent">…</span>`;
+          this.showToast(`Friend request sent to ${name}`);
+        } catch (err) {
+          console.error('[UI] sendFriendRequest failed', err);
+          btn.disabled = false;
+          btn.innerHTML = original;
+          this.showToast('Failed to send request');
+        }
+      });
+    });
   }
 
   // ============================================================
@@ -1116,6 +1385,10 @@ export class UIManager {
       if (reward) {
         this.showToast(`🎁 Day ${reward.day} Reward! +${reward.coins}🪙 +${reward.xp}⭐`);
         document.getElementById('daily-reward-banner').style.display = 'none';
+        this._updateMainMenuUI();
+      } else {
+        this.showToast('Daily reward already claimed today. Come back tomorrow!');
+        document.getElementById('daily-reward-banner').style.display = 'none';
       }
     } catch (err) {
       this.showToast('Could not claim reward. Try again later.');
@@ -1151,26 +1424,25 @@ export class UIManager {
 
   _showLoginPrompt() {
     const modal = this._createModal('Sign In Required', `
-      <p>You need to sign in to play online.</p>
-      <button class="btn btn-primary" id="modal-google-sign-in">Sign in with Google</button>
-      <button class="btn btn-secondary" id="modal-guest-sign-in">Continue as Guest</button>
+      <p>Connecting you to online play...</p>
+      <button class="btn btn-primary" id="modal-guest-sign-in">Continue</button>
     `);
-    document.getElementById('modal-google-sign-in')?.addEventListener('click', async () => {
-      modal.remove();
-      try {
-        await this.app.auth.signInWithGoogle();
-        this.showToast('Signed in! Welcome back!');
-        this.showScreen('online-lobby-screen');
-        this._startMatchmaking('2player');
-      } catch { this.showToast('Sign in failed.'); }
-    });
     document.getElementById('modal-guest-sign-in')?.addEventListener('click', async () => {
       modal.remove();
-      await this.app.auth.signInAsGuest();
-      this.showToast('Playing as guest');
-      this.showScreen('online-lobby-screen');
-      this._startMatchmaking('2player');
+      try {
+        await this.app.auth.ensureDeviceIdentity();
+        this.showScreen('online-lobby-screen');
+        this._startMatchmaking('2player');
+      } catch (err) {
+        this.showToast(err?.message || 'Could not connect to online play.');
+      }
     });
+  }
+
+  _updateAppVersionLabel() {
+    const versionEl = document.getElementById('app-version');
+    const version = window.App?.version;
+    if (versionEl && version) versionEl.textContent = `v${version}`;
   }
 
   _createModal(title, content) {

@@ -1,109 +1,101 @@
 {
   "rules": {
-    // Players collection: only the owner can write their data
     "players": {
       "$uid": {
-        ".read":  "$uid === auth.uid",
-        ".write": "$uid === auth.uid",
-        // Validate player data structure
-        ".validate": "newData.hasChildren(['username', 'xp', 'level', 'coins'])",
-        "username": {
-          ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 20"
-        },
-        "coins": {
-          ".validate": "newData.isNumber() && newData.val() >= 0"
-        },
-        "xp": {
-          ".validate": "newData.isNumber() && newData.val() >= 0"
-        },
-        "level": {
-          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100"
-        }
+        ".read": "auth != null && $uid === auth.uid",
+        ".write": "auth != null && $uid === auth.uid"
       }
     },
-
-    // Rooms: players can read if in the room, host can write
     "rooms": {
       "$roomId": {
         ".read": "auth != null",
         ".write": "auth != null",
-
         "players": {
           "$uid": {
-            ".write": "$uid === auth.uid || data.parent().parent().child('host').val() === auth.uid"
+            ".validate": "newData.hasChildren(['uid', 'name', 'color', 'slot']) && newData.child('uid').val() === $uid && newData.child('slot').isNumber()"
           }
         },
-
-        // Game state: only host can update turn, players validate own moves
         "gameState": {
-          ".write": "auth != null && data.parent().child('players').child(auth.uid).exists()",
-          
           "lastDice": {
-            ".validate": "newData.child('value').val() >= 1 && newData.child('value').val() <= 6"
+            ".validate": "!newData.exists() || (newData.hasChildren(['value', 'playerColor']) && newData.child('value').isNumber() && newData.child('value').val() >= 1 && newData.child('value').val() <= 6)"
           },
-
           "lastMove": {
-            ".validate": "newData.hasChildren(['tokenId', 'playerColor'])"
+            ".validate": "!newData.exists() || newData.hasChildren(['tokenId', 'playerColor'])"
+          },
+          "lastCapture": {
+            ".validate": "!newData.exists() || newData.hasChildren(['tokenId', 'capturedByColor'])"
+          },
+          "currentTurn": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
           }
         },
-
         "chat": {
           "$msgId": {
-            ".write": "auth != null && data.parent().parent().child('players').child(auth.uid).exists()",
-            ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 100"
+            ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'text']) && newData.child('uid').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length <= 100)"
           }
         }
       }
     },
-
-    // Matchmaking: authenticated users only
-    "matchmaking": {
-      ".read":  "auth != null",
-      ".write": "auth != null"
-    },
-
-    // Friend requests
-    "friendRequests": {
-      ".read": "auth != null",
-      "$requestId": {
-        ".read":  "auth != null && (data.child('from').val() === auth.uid || data.child('to').val() === auth.uid)",
-        ".write": "auth != null && (!data.exists() || data.child('from').val() === auth.uid || data.child('to').val() === auth.uid) && (!newData.exists() || newData.child('from').val() === auth.uid)"
+    "lobbiesV2": {
+      "rooms": {
+        "$roomId": {
+          ".read": "auth != null",
+          ".write": "auth != null && ((!data.exists() && newData.child('host').val() === auth.uid && newData.child('hostAuthUid').val() === auth.uid) || (data.exists() && data.child('hostAuthUid').val() === auth.uid))",
+          "players": {
+            "$uid": {
+              ".write": "auth != null && $uid === auth.uid && ((!data.exists() && newData.exists() && newData.child('authUid').val() === auth.uid) || (data.exists() && data.child('authUid').val() === auth.uid && (!newData.exists() || newData.child('authUid').val() === auth.uid)))"
+            }
+          },
+          "gameState": {
+            ".write": "auth != null && root.child('lobbiesV2').child('rooms').child($roomId).child('players').child(auth.uid).exists()"
+          },
+          "chat": {
+            "$messageId": {
+              ".write": "auth != null && newData.child('uid').val() === auth.uid"
+            }
+          },
+          "emoji": {
+            "$uid": {
+              ".write": "auth != null && $uid === auth.uid"
+            }
+          }
+        }
       }
     },
-
-    // Friends list — each user can read/write only their own friends list
+    "matchmaking": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "friendRequests": {
+      "$requestId": {
+        ".read": "auth != null && (data.child('from').val() === auth.uid || data.child('to').val() === auth.uid)",
+        ".write": "auth != null && ((!data.exists() && newData.child('from').val() === auth.uid) || data.child('from').val() === auth.uid || data.child('to').val() === auth.uid)"
+      }
+    },
     "friends": {
       "$uid": {
-        ".read":  "auth != null && $uid === auth.uid",
+        ".read": "auth != null && $uid === auth.uid",
         ".write": "auth != null"
       }
     },
-
-    // Leaderboard: public read, no direct write (server-side updates only)
     "leaderboard": {
       ".read": true,
       ".write": false
     },
-
-    // Global presence: any authed user can read; users write only their own
     "presence": {
       ".read": "auth != null",
       "$uid": {
         ".write": "auth != null && $uid === auth.uid"
       }
     },
-
-    // Private match invites: recipient reads, sender writes to recipient's bucket
     "invites": {
       "$uid": {
-        ".read":  "auth != null && $uid === auth.uid",
+        ".read": "auth != null && $uid === auth.uid",
         ".write": "auth != null"
       }
     },
-
-    // Default: deny all
     "$other": {
-      ".read":  false,
+      ".read": false,
       ".write": false
     }
   }

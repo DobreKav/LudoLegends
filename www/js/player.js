@@ -114,31 +114,52 @@ export class PlayerManager {
   // DAILY REWARD
   // ============================================================
 
+  _getLocalDateKey(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  _getYesterdayDateKey() {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    return this._getLocalDateKey(yesterday);
+  }
+
   isDailyRewardAvailable() {
-    if (!this.profile?.lastDailyReward) return true;
-    const last = new Date(this.profile.lastDailyReward);
-    const now = new Date();
-    const diffHours = (now - last) / (1000 * 60 * 60);
-    return diffHours >= 24;
+    if (!this.profile) return false;
+    const today = this._getLocalDateKey();
+    const lastClaimDate = this.profile.lastDailyRewardDate
+      || (this.profile.lastDailyReward ? this._getLocalDateKey(new Date(this.profile.lastDailyReward)) : null);
+    return lastClaimDate !== today;
   }
 
   async claimDailyReward() {
     if (!this.isDailyRewardAvailable()) return null;
 
-    // Progressive daily rewards
-    const day = (this.profile?.dailyStreak || 0) + 1;
+    const today = this._getLocalDateKey();
+    const yesterday = this._getYesterdayDateKey();
+    const lastClaimDate = this.profile?.lastDailyRewardDate
+      || (this.profile?.lastDailyReward ? this._getLocalDateKey(new Date(this.profile.lastDailyReward)) : null);
+
+    // Progressive daily rewards. Keep streak only if player claimed yesterday.
+    const previousStreak = this.profile?.dailyStreak || 0;
+    const day = lastClaimDate === yesterday ? previousStreak + 1 : 1;
     const coins = Math.min(50 + day * 10, 200);
     const xp = 50 + day * 5;
 
     const profileRef = doc(firestore, 'players', this.uid);
     await updateDoc(profileRef, {
       lastDailyReward: new Date().toISOString(),
+      lastDailyRewardDate: today,
       dailyStreak: day,
       coins: increment(coins),
     });
 
     if (this.profile) {
       this.profile.lastDailyReward = new Date().toISOString();
+      this.profile.lastDailyRewardDate = today;
       this.profile.dailyStreak = day;
       this.profile.coins = (this.profile.coins || 0) + coins;
     }
